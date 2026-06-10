@@ -1,139 +1,220 @@
-import { Product } from '../types';
+import { Product, ProductCategory } from '../types';
 
 export const STATIC_PRODUCTS: Product[] = [
-  // COFFEE (Hot)
+  // ======================
+  // COFFEE (HOT)
+  // ======================
   {
     id: 'coffee-americano-hot',
     name: 'Americano (Hot)',
     price: 60,
-    category: 'coffee_hot'
+    category: ProductCategory.COFFEE_HOT,
+    image: '/images/americano-hot.jpg',
+    available: true,
+    customizable: true
   },
   {
     id: 'coffee-latte-hot',
     name: 'Latte (Hot)',
     price: 70,
-    category: 'coffee_hot'
+    category: ProductCategory.COFFEE_HOT,
+    image: '/images/latte-hot.jpg',
+    available: true,
+    customizable: true
   },
   {
     id: 'coffee-cappuccino-hot',
     name: 'Cappuccino (Hot)',
     price: 70,
-    category: 'coffee_hot'
-  },
-  // COFFEE (Cold)
-  {
-    id: 'coffee-americano-cold',
-    name: 'Americano (Cold)',
-    price: 70,
-    category: 'coffee_cold'
-  },
-  {
-    id: 'coffee-latte-cold',
-    name: 'Latte (Cold)',
-    price: 80,
-    category: 'coffee_cold'
-  },
-  {
-    id: 'coffee-cappuccino-cold',
-    name: 'Cappuccino (Cold)',
-    price: 80,
-    category: 'coffee_cold'
-  },
-  // COFFEE (Blen)
-  {
-    id: 'coffee-americano-blen',
-    name: 'Americano (Blen)',
-    price: 85,
-    category: 'coffee_blended'
-  },
-  {
-    id: 'coffee-latte-blen',
-    name: 'Latte (Blen)',
-    price: 95,
-    category: 'coffee_blended'
-  },
-  {
-    id: 'coffee-cappuccino-blen',
-    name: 'Cappuccino (Blen)',
-    price: 95,
-    category: 'coffee_blended'
+    category: ProductCategory.COFFEE_HOT,
+    image: '/images/cappuccino-hot.jpg',
+    available: true,
+    customizable: true
   },
 
-  // MILK (Hot)
+  // ======================
+  // COFFEE (ICE)
+  // ======================
+  {
+    id: 'coffee-americano-ice',
+    name: 'Americano (Ice)',
+    price: 70,
+    category: ProductCategory.COFFEE_ICE,
+    image: '/images/americano-ice.jpg',
+    available: true,
+    customizable: true
+  },
+  {
+    id: 'coffee-latte-ice',
+    name: 'Latte (Ice)',
+    price: 80,
+    category: ProductCategory.COFFEE_ICE,
+    image: '/images/latte-ice.jpg',
+    available: true,
+    customizable: true
+  },
+  {
+    id: 'coffee-cappuccino-ice',
+    name: 'Cappuccino (Ice)',
+    price: 80,
+    category: ProductCategory.COFFEE_ICE,
+    image: '/images/cappuccino-ice.jpg',
+    available: true,
+    customizable: true
+  },
+
+  // ======================
+  // COFFEE (BLENDED)
+  // ======================
+  {
+    id: 'coffee-americano-blended',
+    name: 'Americano (Blended)',
+    price: 85,
+    category: ProductCategory.COFFEE_BLENDED,
+    image: '/images/americano-blended.jpg',
+    available: true,
+    customizable: true
+  },
+  {
+    id: 'coffee-latte-blended',
+    name: 'Latte (Blended)',
+    price: 95,
+    category: ProductCategory.COFFEE_BLENDED,
+    image: '/images/latte-blended.jpg',
+    available: true,
+    customizable: true
+  },
+  {
+    id: 'coffee-cappuccino-blended',
+    name: 'Cappuccino (Blended)',
+    price: 95,
+    category: ProductCategory.COFFEE_BLENDED,
+    image: '/images/cappuccino-blended.jpg',
+    available: true,
+    customizable: true
+  },
+
+  // ======================
+  // MILK (HOT)
+  // ======================
   {
     id: 'milk-fresh-hot',
     name: 'Fresh Milk (Hot)',
     price: 50,
-    category: 'milk_hot'
+    category: ProductCategory.MILK_HOT,
+    image: '/images/freshmilk-hot.jpg',
+    available: true,
+    customizable: true
   },
   {
     id: 'milk-cocoa-hot',
     name: 'Cocoa Milk (Hot)',
     price: 60,
-    category: 'milk_hot'
+    category: ProductCategory.MILK_HOT,
+    image: '/images/cocoa-hot.jpg',
+    available: true,
+    customizable: true
   },
   {
     id: 'milk-greentea-hot',
     name: 'Green Tea Milk (Hot)',
     price: 65,
-    category: 'milk_hot'
-  },
-  // MILK (Cold)
-  {
-    id: 'milk-fresh-cold',
-    name: 'Fresh Milk (Cold)',
-    price: 60,
-    category: 'milk_cold'
-  },
-  {
-    id: 'milk-cocoa-cold',
-    name: 'Cocoa Milk (Cold)',
-    price: 70,
-    category: 'milk_cold'
-  },
-  {
-    id: 'milk-greentea-cold',
-    name: 'Green Tea Milk (Cold)',
-    price: 75,
-    category: 'milk_cold'
-  },
-  // MILK (Blen)
-  {
-    id: 'milk-fresh-blen',
-    name: 'Fresh Milk (Blen)',
-    price: 75,
-    category: 'milk_blended'
-  },
-  {
-    id: 'milk-cocoa-blen',
-    name: 'Cocoa Milk (Blen)',
-    price: 85,
-    category: 'milk_blended'
-  },
-  {
-    id: 'milk-greentea-blen',
-    name: 'Green Tea Milk (Blen)',
-    price: 90,
-    category: 'milk_blended'
+    category: ProductCategory.MILK_HOT,
+    image: '/images/greentea-hot.jpg',
+    available: true,
+    customizable: true
   },
 
+  // ======================
+  // MILK (ICE)
+  // ======================
+  {
+    id: 'milk-fresh-ice',
+    name: 'Fresh Milk (Ice)',
+    price: 60,
+    category: ProductCategory.MILK_ICE,
+    image: '/images/freshmilk-ice.jpg',
+    available: true,
+    customizable: true
+  },
+  {
+    id: 'milk-cocoa-ice',
+    name: 'Cocoa Milk (Ice)',
+    price: 70,
+    category: ProductCategory.MILK_ICE,
+    image: '/images/cocoa-ice.jpg',
+    available: true,
+    customizable: true
+  },
+  {
+    id: 'milk-greentea-ice',
+    name: 'Green Tea Milk (Ice)',
+    price: 75,
+    category: ProductCategory.MILK_ICE,
+    image: '/images/greentea-ice.jpg',
+    available: true,
+    customizable: true
+  },
+
+  // ======================
+  // MILK (BLENDED)
+  // ======================
+  {
+    id: 'milk-fresh-blended',
+    name: 'Fresh Milk (Blended)',
+    price: 75,
+    category: ProductCategory.MILK_BLENDED,
+    image: '/images/freshmilk-blended.jpg',
+    available: true,
+    customizable: true
+  },
+  {
+    id: 'milk-cocoa-blended',
+    name: 'Cocoa Milk (Blended)',
+    price: 85,
+    category: ProductCategory.MILK_BLENDED,
+    image: '/images/cocoa-blended.jpg',
+    available: true,
+    customizable: true
+  },
+  {
+    id: 'milk-greentea-blended',
+    name: 'Green Tea Milk (Blended)',
+    price: 90,
+    category: ProductCategory.MILK_BLENDED,
+    image: '/images/greentea-blended.jpg',
+    available: true,
+    customizable: true
+  },
+
+  // ======================
   // CAKE
+  // ======================
   {
     id: 'cake-croissant',
     name: 'Butter Croissant',
     price: 55,
-    category: 'cake'
+    category: ProductCategory.CAKE,
+    image: '/images/croissant.jpg',
+    available: true,
+    customizable: false
   },
   {
     id: 'cake-chocolate',
     name: 'Chocolate Fudge Cake',
     price: 85,
-    category: 'cake'
+    category: ProductCategory.CAKE,
+    image: '/images/chocolate-cake.jpg',
+    available: true,
+    customizable: false
   },
   {
     id: 'cake-strawberry',
     name: 'Strawberry Shortcake',
     price: 90,
-    category: 'cake'
+    category: ProductCategory.CAKE,
+    image: '/images/strawberry-cake.jpg',
+    available: true,
+    customizable: false
   }
 ];

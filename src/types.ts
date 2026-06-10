@@ -1,6 +1,16 @@
 export type OrderStatus = 'preparing' | 'ready' | 'cancelled';
 export type CategoryType = string;
 
+export enum ProductCategory {
+  COFFEE_HOT = 'coffee_hot',
+  COFFEE_ICE = 'coffee_cold',
+  COFFEE_BLENDED = 'coffee_blended',
+  MILK_HOT = 'milk_hot',
+  MILK_ICE = 'milk_cold',
+  MILK_BLENDED = 'milk_blended',
+  CAKE = 'cake'
+}
+
 export interface Category {
   id: string;
   name: string;
@@ -12,6 +22,9 @@ export interface Product {
   name: string;
   price: number;
   category: CategoryType;
+  image?: string;
+  available?: boolean;
+  customizable?: boolean;
 }
 
 export interface OrderItem {
