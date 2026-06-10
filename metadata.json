@@ -1,0 +1,6 @@
+{
+  "name": "Coffee Shop Order Tracking",
+  "description": "A modern, responsive real-time order tracking system for coffee shops with customer ordering, tracking, and staff/admin dashboards.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

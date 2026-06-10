@@ -1,0 +1,111 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Helper functions
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "admin"
+      );
+    }
+
+    function isStaff() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) && (
+          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "staff" ||
+          get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == "admin"
+        )
+      );
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    // User collection rules
+    match /users/{userId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && (
+        request.auth.uid == userId && 
+        (!incoming().keys().hasAny(['role']) || incoming().role == 'customer')
+      ) || isAdmin();
+      
+      allow update: if isSignedIn() && (
+        (request.auth.uid == userId && 
+         // Force identity integrity, cannot upgrade own role
+         incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL'])
+        ) || isAdmin()
+      );
+      
+      allow delete: if isAdmin();
+    }
+
+    // Products collection rules
+    match /products/{productId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    // Orders collection rules
+    match /orders/{orderId} {
+      // Anyone can fetch an order document by ID if they know it (e.g. tracking index)
+      allow get: if true;
+      
+      // Collection lists can be retrieved by anyone but staff/admin can retrieve all, other users can search specifically or restricted
+      allow list: if isStaff() || (
+        // Enforce secure list boundary for ordinary reads
+        resource.data.orderNumber is number
+      );
+
+      // Customer can create order
+      allow create: if 
+        incoming().keys().hasAll(['orderNumber', 'status', 'note', 'items', 'createdAt']) &&
+        incoming().keys().size() <= 7 && // allow cancelledReason, etc conditionally
+        incoming().orderNumber is number &&
+        incoming().status == 'preparing' &&
+        incoming().note is string &&
+        incoming().note.size() <= 1000 &&
+        incoming().createdAt == request.time;
+
+      // Staff or Admin can update status
+      allow update: if isStaff() && (
+        // Action 1: Change status to 'ready'
+        (incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) && 
+         incoming().status == 'ready' && 
+         incoming().updatedAt == request.time) ||
+        
+        // Action 2: Change status to 'preparing' (if staff wants to revert ready accidentally)
+        (incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) && 
+         incoming().status == 'preparing' && 
+         incoming().updatedAt == request.time) ||
+
+        // Action 3: Cancel order (Staff or Admin)
+        (isStaff() && 
+         incoming().diff(existing()).affectedKeys().hasAny(['status', 'cancelledReason', 'updatedAt']) &&
+         incoming().status == 'cancelled' &&
+         incoming().updatedAt == request.time)
+      );
+
+      // NO delete allowed, maintain secure audit trail
+      allow delete: if false;
+    }
+  }
+}
