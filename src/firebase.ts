@@ -17,7 +17,7 @@ import {
   Timestamp,
   getDocFromServer
 } from 'firebase/firestore';
-import { Order, OrderStatus, Product, UserProfile, CategoryType } from './types';
+import { Order, OrderStatus, Product, Category, UserProfile, CategoryType } from './types';
 import firebaseConfig from './firebase-applet-config.json';
 import { STATIC_PRODUCTS } from './data/menu';
 
@@ -108,6 +108,45 @@ const LOCAL_PRODUCTS_KEY = 'coffee_shop_products_local';
 // Setup Mock Listeners
 type ListenerCallback = (orders: Order[]) => void;
 const mockListeners: Set<ListenerCallback> = new Set();
+
+export const STATIC_CATEGORIES: Category[] = [
+  { id: 'coffee_hot', name: '☕ Coffee (Hot)', parentGroup: 'coffee' },
+  { id: 'coffee_cold', name: '❄️ Coffee (Cold)', parentGroup: 'coffee' },
+  { id: 'coffee_blended', name: '🌀 Coffee (Blended)', parentGroup: 'coffee' },
+  { id: 'milk_hot', name: '🥛 Milk (Hot)', parentGroup: 'milk' },
+  { id: 'milk_cold', name: '❄️ Milk (Cold)', parentGroup: 'milk' },
+  { id: 'milk_blended', name: '🌀 Milk (Blended)', parentGroup: 'milk' },
+  { id: 'cake', name: '🍰 Cake', parentGroup: 'cake' }
+];
+
+const LOCAL_CATEGORIES_KEY = 'coffee_shop_categories_local';
+
+type CategoryListenerCallback = (categories: Category[]) => void;
+const mockCategoryListeners: Set<CategoryListenerCallback> = new Set();
+
+export function loadLocalCategories(): Category[] {
+  try {
+    const raw = localStorage.getItem(LOCAL_CATEGORIES_KEY);
+    if (!raw) {
+      localStorage.setItem(LOCAL_CATEGORIES_KEY, JSON.stringify(STATIC_CATEGORIES));
+      return STATIC_CATEGORIES;
+    }
+    return JSON.parse(raw) as Category[];
+  } catch {
+    return STATIC_CATEGORIES;
+  }
+}
+
+export function saveLocalCategories(categories: Category[]) {
+  localStorage.setItem(LOCAL_CATEGORIES_KEY, JSON.stringify(categories));
+  mockCategoryListeners.forEach(listener => {
+    try {
+      listener([...categories]);
+    } catch (e) {
+      console.error(e);
+    }
+  });
+}
 
 type ProductListenerCallback = (products: Product[]) => void;
 const mockProductListeners: Set<ProductListenerCallback> = new Set();
@@ -546,6 +585,102 @@ export async function deleteProduct(id: string): Promise<void> {
     const products = loadLocalProducts();
     const filtered = products.filter(p => p.id !== id);
     saveLocalProducts(filtered);
+  }
+}
+
+export function subscribeToCategories(onUpdate: (categories: Category[]) => void, onError: (err: any) => void): () => void {
+  if (isFirebaseEnabled && db) {
+    const path = 'categories';
+    const q = query(collection(db, 'categories'));
+    const unsubscribe = onSnapshot(q, async (snapshot) => {
+      if (snapshot.empty) {
+        onUpdate(STATIC_CATEGORIES);
+        // Concurrently populate Firestore database
+        for (const item of STATIC_CATEGORIES) {
+          try {
+            await setDoc(doc(db!, 'categories', item.id), item);
+          } catch (e) {
+            console.error('Error seeding categories:', e);
+          }
+        }
+      } else {
+        const catList: Category[] = snapshot.docs.map(snapDoc => {
+          const data = snapDoc.data();
+          return {
+            id: snapDoc.id,
+            name: data.name || '',
+            parentGroup: (data.parentGroup || 'other') as any
+          };
+        });
+        onUpdate(catList);
+      }
+    }, (error) => {
+      handleFirestoreError(error, OperationType.GET, path);
+      onError(error);
+    });
+    return unsubscribe;
+  } else {
+    const deliver = () => {
+      onUpdate(loadLocalCategories());
+    };
+    deliver();
+    const mockListener = () => {
+      deliver();
+    };
+    mockCategoryListeners.add(mockListener);
+    return () => {
+      mockCategoryListeners.delete(mockListener);
+    };
+  }
+}
+
+export async function addCategory(category: Category): Promise<void> {
+  if (isFirebaseEnabled && db) {
+    const path = `categories/${category.id}`;
+    try {
+      await setDoc(doc(db, 'categories', category.id), category);
+    } catch (error) {
+      handleFirestoreError(error, OperationType.CREATE, path);
+    }
+  } else {
+    const categories = loadLocalCategories();
+    if (!categories.some(c => c.id === category.id)) {
+      categories.push(category);
+      saveLocalCategories(categories);
+    }
+  }
+}
+
+export async function updateCategory(id: string, updatedParams: Partial<Category>): Promise<void> {
+  if (isFirebaseEnabled && db) {
+    const path = `categories/${id}`;
+    try {
+      await updateDoc(doc(db, 'categories', id), updatedParams as any);
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, path);
+    }
+  } else {
+    const categories = loadLocalCategories();
+    const idx = categories.findIndex(c => c.id === id);
+    if (idx !== -1) {
+      categories[idx] = { ...categories[idx], ...updatedParams };
+      saveLocalCategories(categories);
+    }
+  }
+}
+
+export async function deleteCategory(id: string): Promise<void> {
+  if (isFirebaseEnabled && db) {
+    const path = `categories/${id}`;
+    try {
+      await deleteDoc(doc(db, 'categories', id));
+    } catch (error) {
+      handleFirestoreError(error, OperationType.DELETE, path);
+    }
+  } else {
+    const categories = loadLocalCategories();
+    const filtered = categories.filter(c => c.id !== id);
+    saveLocalCategories(filtered);
   }
 }
 

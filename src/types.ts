@@ -1,5 +1,11 @@
 export type OrderStatus = 'preparing' | 'ready' | 'cancelled';
-export type CategoryType = 'coffee_hot' | 'coffee_cold' | 'coffee_blended' | 'milk_hot' | 'milk_cold' | 'milk_blended' | 'cake';
+export type CategoryType = string;
+
+export interface Category {
+  id: string;
+  name: string;
+  parentGroup: 'coffee' | 'milk' | 'cake' | 'other';
+}
 
 export interface Product {
   id: string;

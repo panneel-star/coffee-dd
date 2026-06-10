@@ -1,7 +1,7 @@
 import React, { useState, useTransition, useEffect } from 'react';
 import { ShoppingBag, Coffee, Cake, AlertTriangle, CheckCircle, Milk } from 'lucide-react';
-import { Product, OrderItem, Order, CategoryType } from '../types';
-import { createOrder, subscribeToProducts } from '../firebase';
+import { Product, OrderItem, Order, Category, CategoryType } from '../types';
+import { createOrder, subscribeToProducts, subscribeToCategories } from '../firebase';
 import { motion } from 'motion/react';
 
 interface CustomerOrderViewProps {
@@ -9,29 +9,9 @@ interface CustomerOrderViewProps {
   onNavigateToTrack: (orderNumber: number) => void;
 }
 
-// Parent category helper to group specific subcategories
-function getParentCategory(category: CategoryType): 'coffee' | 'milk' | 'cake' {
-  if (category.startsWith('coffee_')) return 'coffee';
-  if (category.startsWith('milk_')) return 'milk';
-  return 'cake';
-}
-
-// Aesthetic category label helper
-function getCategoryLabel(category: CategoryType): string {
-  switch (category) {
-    case 'coffee_hot': return '☕ Coffee (Hot)';
-    case 'coffee_cold': return '❄️ Coffee (Cold)';
-    case 'coffee_blended': return '🌀 Coffee (Blended)';
-    case 'milk_hot': return '🥛 Milk (Hot)';
-    case 'milk_cold': return '❄️ Milk (Cold)';
-    case 'milk_blended': return '🌀 Milk (Blended)';
-    case 'cake': return '🍰 Cake';
-    default: return category;
-  }
-}
-
 export default function CustomerOrderView({ onOrderCreated, onNavigateToTrack }: CustomerOrderViewProps) {
   const [products, setProducts] = useState<Product[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
   const [activeCategory, setActiveCategory] = useState<'all' | 'coffee' | 'milk' | 'cake'>('all');
   const [cart, setCart] = useState<{ [productId: string]: number }>({});
   const [notes, setNotes] = useState<{ [productId: string]: string }>({});
@@ -39,8 +19,26 @@ export default function CustomerOrderView({ onOrderCreated, onNavigateToTrack }:
   const [isPending, startTransition] = useTransition();
   const [errorMsg, setErrorMsg] = useState('');
 
+  // Parent category helper to group specific subcategories
+  const getParentCategory = (category: CategoryType): 'coffee' | 'milk' | 'cake' => {
+    const found = categories.find(c => c.id === category);
+    if (found) {
+      if (found.parentGroup === 'other') return 'cake';
+      return found.parentGroup as 'coffee' | 'milk' | 'cake';
+    }
+    if (category.startsWith('coffee_') || category.includes('coffee')) return 'coffee';
+    if (category.startsWith('milk_') || category.includes('milk')) return 'milk';
+    return 'cake';
+  };
+
+  // Aesthetic category label helper
+  const getCategoryLabel = (category: CategoryType): string => {
+    const found = categories.find(c => c.id === category);
+    return found ? found.name : category;
+  };
+
   useEffect(() => {
-    const unsubscribe = subscribeToProducts(
+    const unsubProducts = subscribeToProducts(
       (loaded) => {
         setProducts(loaded);
       },
@@ -48,7 +46,18 @@ export default function CustomerOrderView({ onOrderCreated, onNavigateToTrack }:
         console.error(err);
       }
     );
-    return () => unsubscribe();
+    const unsubCategories = subscribeToCategories(
+      (loaded) => {
+        setCategories(loaded);
+      },
+      (err) => {
+        console.error(err);
+      }
+    );
+    return () => {
+      unsubProducts();
+      unsubCategories();
+    };
   }, []);
   
   // Quick pre-set note tags in English

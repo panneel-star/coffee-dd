@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Search, ShoppingBag, TrendingUp, AlertTriangle, XCircle, Trash2, ShieldCheck, Filter, Clock, Ban, HelpCircle, Download, Edit, Plus, Save, RotateCcw } from 'lucide-react';
-import { CategoryType, Order, OrderStatus, Product } from '../types';
-import { subscribeToAllOrders, updateOrderStatus, subscribeToProducts, addProduct, updateProduct, deleteProduct } from '../firebase';
+import { CategoryType, Order, OrderStatus, Product, Category } from '../types';
+import { subscribeToAllOrders, updateOrderStatus, subscribeToProducts, addProduct, updateProduct, deleteProduct, subscribeToCategories, addCategory, updateCategory, deleteCategory } from '../firebase';
 import { motion, AnimatePresence } from 'motion/react';
 
 interface AdminDashboardViewProps {
@@ -15,22 +15,36 @@ export default function AdminDashboardView({ userEmail, onLogout }: AdminDashboa
   
   // Dashboard view toggle tab
   const [activeTab, setActiveTab] = useState<'orders' | 'products'>('orders');
+  const [activeSubTab, setActiveSubTab] = useState<'products' | 'categories'>('products');
 
   // Product management states
   const [productsList, setProductsList] = useState<Product[]>([]);
+  const [categoriesList, setCategoriesList] = useState<Category[]>([]);
   
   // Create New Product states
   const [newProductName, setNewProductName] = useState('');
   const [newProductPrice, setNewProductPrice] = useState('');
-  const [newProductCategory, setNewProductCategory] = useState<CategoryType>('coffee_hot');
+  const [newProductCategory, setNewProductCategory] = useState<CategoryType>('');
   const [isAddingProduct, setIsAddingProduct] = useState(false);
 
   // Edit Existing Product state
   const [editingProductId, setEditingProductId] = useState<string | null>(null);
   const [editProductName, setEditProductName] = useState('');
   const [editProductPrice, setEditProductPrice] = useState('');
-  const [editProductCategory, setEditProductCategory] = useState<CategoryType>('coffee_hot');
+  const [editProductCategory, setEditProductCategory] = useState<CategoryType>('');
   const [isUpdatingProduct, setIsUpdatingProduct] = useState(false);
+
+  // Category management states
+  const [newCategoryName, setNewCategoryName] = useState('');
+  const [newCategoryId, setNewCategoryId] = useState('');
+  const [newCategoryParentGroup, setNewCategoryParentGroup] = useState<'coffee' | 'milk' | 'cake' | 'other'>('coffee');
+  const [isAddingCategory, setIsAddingCategory] = useState(false);
+
+  // Edit Existing Category state
+  const [editingCategoryId, setEditingCategoryId] = useState<string | null>(null);
+  const [editCategoryName, setEditCategoryName] = useState('');
+  const [editCategoryParentGroup, setEditCategoryParentGroup] = useState<'coffee' | 'milk' | 'cake' | 'other'>('coffee');
+  const [isUpdatingCategory, setIsUpdatingCategory] = useState(false);
 
   // Filters & State Management
   const [statusFilter, setStatusFilter] = useState<'all' | OrderStatus>('all');
@@ -48,9 +62,9 @@ export default function AdminDashboardView({ userEmail, onLogout }: AdminDashboa
     'ต้องการสั่งทำรายการใหม่ทดแทน (Reorder)'
   ];
 
-  // Subscribe to products
+  // Subscribe to products and categories
   useEffect(() => {
-    const unsubscribe = subscribeToProducts(
+    const unsubProducts = subscribeToProducts(
       (loaded) => {
         setProductsList(loaded);
       },
@@ -59,7 +73,24 @@ export default function AdminDashboardView({ userEmail, onLogout }: AdminDashboa
         setErrorMsg('ไม่สามารถดึงข้อมูลรายการเมนูได้ คาดว่าฐานข้อมูลผลิตภัณฑ์ออฟไลน์');
       }
     );
-    return () => unsubscribe();
+
+    const unsubCategories = subscribeToCategories(
+      (loaded) => {
+        setCategoriesList(loaded);
+        if (loaded.length > 0) {
+          setNewProductCategory(prev => prev || loaded[0].id);
+        }
+      },
+      (err) => {
+        console.error(err);
+        setErrorMsg('ไม่สามารถดึงข้อมูลหมวดหมู่สินค้าได้');
+      }
+    );
+
+    return () => {
+      unsubProducts();
+      unsubCategories();
+    };
   }, []);
 
   // Add Product Handler
@@ -139,6 +170,76 @@ export default function AdminDashboardView({ userEmail, onLogout }: AdminDashboa
       } catch (err) {
         console.error(err);
         setErrorMsg('ไม่สามารถลบรายการเมนูนี้ได้');
+      }
+    }
+  };
+
+  // Add Category Handler
+  const handleAddCategorySubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newCategoryName.trim()) {
+      setErrorMsg('กรุณากรอกชื่อหมวดหมู่');
+      return;
+    }
+    const catId = newCategoryId.trim() ? newCategoryId.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '_') : `cat_${Date.now()}`;
+    
+    setIsAddingCategory(true);
+    setErrorMsg('');
+    try {
+      await addCategory({
+        id: catId,
+        name: newCategoryName.trim(),
+        parentGroup: newCategoryParentGroup
+      });
+      setNewCategoryName('');
+      setNewCategoryId('');
+    } catch (err) {
+      console.error(err);
+      setErrorMsg('เกิดข้อผิดพลาด ไม่สามารถเพิ่มหมวดหมู่ใหม่');
+    } finally {
+      setIsAddingCategory(false);
+    }
+  };
+
+  // Start Editing Category
+  const startEditingCategory = (category: Category) => {
+    setEditingCategoryId(category.id);
+    setEditCategoryName(category.name);
+    setEditCategoryParentGroup(category.parentGroup);
+  };
+
+  // Update Category Handler
+  const handleUpdateCategorySubmit = async (id: string) => {
+    if (!editCategoryName.trim()) {
+      setErrorMsg('กรุณากรอกชื่อหมวดหมู่');
+      return;
+    }
+
+    setIsUpdatingCategory(true);
+    setErrorMsg('');
+    try {
+      await updateCategory(id, {
+        name: editCategoryName.trim(),
+        parentGroup: editCategoryParentGroup
+      });
+      setEditingCategoryId(null);
+    } catch (err) {
+      console.error(err);
+      setErrorMsg('เกิดข้อผิดพลาด ไม่สามารถอัปเดตหมวดหมู่');
+    } finally {
+      setIsUpdatingCategory(false);
+    }
+  };
+
+  // Delete Category Handler
+  const handleDeleteCategory = async (id: string, name: string) => {
+    if (window.confirm(`คุณแน่ใจหรือไม่ว่าต้องการลบหมวดหมู่ "${name}"?`)) {
+      setErrorMsg('');
+      try {
+        await deleteCategory(id);
+      } catch (err) {
+        console.error(err);
+        setErrorMsg('ไม่สามารถลบหมวดหมู่นี้ได้');
       }
     }
   };
@@ -387,7 +488,7 @@ export default function AdminDashboardView({ userEmail, onLogout }: AdminDashboa
               : 'border-transparent text-gray-400 hover:text-coffee-light'
           }`}
         >
-          ☕ จัดการราคา & เมนูสินค้า (Menu & Price Manager)
+          🏷️ หมวดหมู่/สินค้า (Categories & Products)
         </button>
       </div>
 
@@ -621,208 +722,400 @@ export default function AdminDashboardView({ userEmail, onLogout }: AdminDashboa
           </div>
         </>
       ) : (
-        /* Products/Menu Manager View Tab */
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 animate-fadeIn" id="admin-menu-manager">
-          {/* Left Panel: Add New Menu Form */}
-          <div className="bg-white rounded-3xl p-6 border border-coffee-accent/40 shadow-xs h-fit">
-            <h3 className="serif text-xl font-bold text-coffee-dark flex items-center gap-2 mb-4 pb-2 border-b border-coffee-accent/20">
-              <Plus className="w-5 h-5 text-coffee-medium animate-pulse" />
-              เพิ่มรายการเมนูใหม่
-            </h3>
-            
-            <form onSubmit={handleAddProductSubmit} className="space-y-4">
-              <div>
-                <label className="block text-xs font-bold text-coffee-medium mb-1.5">ชื่อเมนูสินค้า / เครื่องดื่ม:</label>
-                <input
-                  type="text"
-                  placeholder="เช่น มัทฉะลาเต้เย็น, ช็อกโกแลตเค้ก..."
-                  value={newProductName}
-                  onChange={(e) => setNewProductName(e.target.value)}
-                  className="w-full text-xs px-3 py-2.5 border border-coffee-accent/30 rounded-xl bg-coffee-warm/10 focus:outline-none focus:ring-1 focus:ring-coffee-light font-medium"
-                />
-              </div>
+        /* Categories & Products Manager View Tab */
+        <div className="space-y-6 animate-fadeIn" id="admin-menu-category-manager">
+          
+          {/* Sub Navigation Tabs */}
+          <div className="flex bg-coffee-warm p-1 rounded-2xl w-fit border border-coffee-accent/20">
+            <button
+              type="button"
+              onClick={() => {
+                setActiveSubTab('products');
+                setErrorMsg('');
+              }}
+              className={`px-5 py-2.5 rounded-xl text-xs font-black tracking-wide cursor-pointer transition-all duration-300 flex items-center gap-1.5 ${
+                activeSubTab === 'products'
+                  ? 'bg-coffee-dark text-white shadow-xs'
+                  : 'text-coffee-medium hover:text-coffee-dark'
+              }`}
+            >
+              📦 รายการเมนูสินค้า (Products)
+            </button>
+            <button
+              type="button"
+              id="subtab-categories"
+              onClick={() => {
+                setActiveSubTab('categories');
+                setErrorMsg('');
+              }}
+              className={`px-5 py-2.5 rounded-xl text-xs font-black tracking-wide cursor-pointer transition-all duration-300 flex items-center gap-1.5 ${
+                activeSubTab === 'categories'
+                  ? 'bg-coffee-dark text-white shadow-xs'
+                  : 'text-coffee-medium hover:text-coffee-dark'
+              }`}
+            >
+              🏷️ จัดการหมวดหมู่ (Categories)
+            </button>
+          </div>
 
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-bold text-coffee-medium mb-1.5">ราคา (บาท):</label>
-                  <input
-                    type="number"
-                    placeholder="เช่น 75..."
-                    value={newProductPrice}
-                    onChange={(e) => setNewProductPrice(e.target.value)}
-                    className="w-full text-xs px-3 py-2.5 border border-coffee-accent/30 rounded-xl bg-coffee-warm/10 focus:outline-none focus:ring-1 focus:ring-coffee-light font-mono font-bold"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-coffee-medium mb-1.5">หมวดหมู่สินค้า:</label>
-                  <select
-                    value={newProductCategory}
-                    onChange={(e) => setNewProductCategory(e.target.value as CategoryType)}
-                    className="w-full text-xs px-3 py-2.5 border border-coffee-accent/30 rounded-xl bg-coffee-warm/10 focus:outline-none focus:ring-1 focus:ring-coffee-light font-semibold"
+          {activeSubTab === 'products' ? (
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6" id="admin-menu-manager">
+              {/* Left Panel: Add New Menu Form */}
+              <div className="bg-white rounded-3xl p-6 border border-coffee-accent/40 shadow-xs h-fit">
+                <h3 className="serif text-xl font-bold text-coffee-dark flex items-center gap-2 mb-4 pb-2 border-b border-coffee-accent/20">
+                  <Plus className="w-5 h-5 text-coffee-medium animate-pulse" />
+                  เพิ่มรายการเมนูใหม่
+                </h3>
+                
+                <form onSubmit={handleAddProductSubmit} className="space-y-4">
+                  <div>
+                    <label className="block text-xs font-bold text-coffee-medium mb-1.5">ชื่อเมนูสินค้า / เครื่องดื่ม:</label>
+                    <input
+                      type="text"
+                      placeholder="เช่น มัทฉะลาเต้เย็น, ช็อกโกแลตเค้ก..."
+                      value={newProductName}
+                      onChange={(e) => setNewProductName(e.target.value)}
+                      className="w-full text-xs px-3 py-2.5 border border-coffee-accent/30 rounded-xl bg-coffee-warm/10 focus:outline-none focus:ring-1 focus:ring-coffee-light font-medium"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-bold text-coffee-medium mb-1.5">ราคา (บาท):</label>
+                      <input
+                        type="number"
+                        placeholder="เช่น 75..."
+                        value={newProductPrice}
+                        onChange={(e) => setNewProductPrice(e.target.value)}
+                        className="w-full text-xs px-3 py-2.5 border border-coffee-accent/30 rounded-xl bg-coffee-warm/10 focus:outline-none focus:ring-1 focus:ring-coffee-light font-mono font-bold"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-coffee-medium mb-1.5">หมวดหมู่สินค้า:</label>
+                      <select
+                        value={newProductCategory}
+                        onChange={(e) => setNewProductCategory(e.target.value as CategoryType)}
+                        className="w-full text-xs px-3 py-2.5 border border-coffee-accent/30 rounded-xl bg-coffee-warm/10 focus:outline-none focus:ring-1 focus:ring-coffee-light font-semibold"
+                      >
+                        {categoriesList.map(cat => (
+                          <option key={cat.id} value={cat.id}>{cat.name}</option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={isAddingProduct}
+                    className="w-full py-2.5 bg-coffee-dark hover:bg-coffee-medium text-white transition-all font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
                   >
-                    <option value="coffee_hot">☕ coffee(Hot)</option>
-                    <option value="coffee_cold">❄️ coffee(Cold)</option>
-                    <option value="coffee_blended">🌀 coffee(Blen)</option>
-                    <option value="milk_hot">🥛 Milk(Hot)</option>
-                    <option value="milk_cold">❄️ Milk(Cold)</option>
-                    <option value="milk_blended">🌀 Milk(Blen)</option>
-                    <option value="cake">🍰 CAKE</option>
-                  </select>
-                </div>
+                    <Plus className="w-4 h-4" />
+                    {isAddingProduct ? 'กำลังบันทึก...' : 'บันทึกเข้าสู่ฐานระบบเมนู'}
+                  </button>
+                </form>
               </div>
 
-              <button
-                type="submit"
-                disabled={isAddingProduct}
-                className="w-full py-2.5 bg-coffee-dark hover:bg-coffee-medium text-white transition-all font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
-              >
-                <Plus className="w-4 h-4" />
-                {isAddingProduct ? 'กำลังบันทึก...' : 'บันทึกเข้าสู่ฐานระบบเมนู'}
-              </button>
-            </form>
-          </div>
-
-          {/* Right Panel: Current Products List */}
-          <div className="lg:col-span-2 bg-white rounded-3xl p-6 border border-coffee-accent/40 shadow-xs">
-            <h3 className="serif text-xl font-bold text-coffee-dark mb-4 pb-2 border-b border-coffee-accent/20">
-              รายการอาหารและราคาปัจจุบันในระบบ ({productsList.length} เมนู)
-            </h3>
-            
-            {productsList.length === 0 ? (
-              <div className="py-12 text-center text-gray-400">
-                <p>กำลังเตรียมประมวลผลฐานข้อมูลเมนู...</p>
-              </div>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs border-collapse">
-                  <thead>
-                    <tr className="bg-coffee-warm/30 border-b border-coffee-accent/20 text-coffee-dark font-extrabold font-heading">
-                      <th className="py-3.5 px-3.5">ชื่อรายการเมนู</th>
-                      <th className="py-3.5 px-3.5">หมวดหมู่</th>
-                      <th className="py-3.5 px-3.5">ราคาปัจจุบัน</th>
-                      <th className="py-3.5 px-3.5 text-right">ควบคุมจัดการแอดมิน</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-coffee-warm/40">
-                    {productsList.map((product) => {
-                      const isEditing = editingProductId === product.id;
-                      return (
-                        <tr key={product.id} className="hover:bg-coffee-warm/10 transition-colors" id={`product-row-${product.id}`}>
-                          <td className="py-4 px-3.5">
-                            {isEditing ? (
-                              <input
-                                type="text"
-                                value={editProductName}
-                                onChange={(e) => setEditProductName(e.target.value)}
-                                className="px-2 py-1.5 border border-coffee-accent/30 rounded bg-white font-semibold text-xs text-coffee-dark w-full max-w-xs"
-                              />
-                            ) : (
-                              <span className="font-bold text-coffee-dark text-sm">{product.name}</span>
-                            )}
-                          </td>
-
-                          <td className="py-4 px-3.5">
-                            {isEditing ? (
-                              <select
-                                value={editProductCategory}
-                                onChange={(e) => setEditProductCategory(e.target.value as CategoryType)}
-                                className="px-2 py-1.5 border border-coffee-accent/30 rounded bg-white text-xs font-semibold"
-                              >
-                                <option value="coffee_hot">☕ coffee(Hot)</option>
-                                <option value="coffee_cold">❄️ coffee(Cold)</option>
-                                <option value="coffee_blended">🌀 coffee(Blen)</option>
-                                <option value="milk_hot">🥛 Milk(Hot)</option>
-                                <option value="milk_cold">❄️ Milk(Cold)</option>
-                                <option value="milk_blended">🌀 Milk(Blen)</option>
-                                <option value="cake">🍰 CAKE</option>
-                              </select>
-                            ) : (
-                              product.category === 'coffee_hot' ? (
-                                <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-bold text-[10px] uppercase border border-amber-200">☕ Coffee (Hot)</span>
-                              ) : product.category === 'coffee_cold' ? (
-                                <span className="px-2 py-0.5 rounded bg-sky-100 text-sky-800 font-bold text-[10px] uppercase border border-sky-200">❄️ Coffee (Cold)</span>
-                              ) : product.category === 'coffee_blended' ? (
-                                <span className="px-2 py-0.5 rounded bg-indigo-100 text-indigo-800 font-bold text-[10px] uppercase border border-indigo-200">🌀 Coffee (Blen)</span>
-                              ) : product.category === 'milk_hot' ? (
-                                <span className="px-2 py-0.5 rounded bg-amber-50 text-amber-700 font-bold text-[10px] uppercase border border-amber-100">🥛 Milk (Hot)</span>
-                              ) : product.category === 'milk_cold' ? (
-                                <span className="px-2 py-0.5 rounded bg-cyan-50 text-cyan-700 font-bold text-[10px] uppercase border border-cyan-100">❄️ Milk (Cold)</span>
-                              ) : product.category === 'milk_blended' ? (
-                                <span className="px-2 py-0.5 rounded bg-blue-100 text-blue-800 font-bold text-[10px] uppercase border border-blue-200">🌀 Milk (Blen)</span>
-                              ) : (
-                                <span className="px-2 py-0.5 rounded text-pink-900 font-bold text-[10px] uppercase bg-pink-50 border border-pink-200">🍰 Cake</span>
-                              )
-                            )}
-                          </td>
-
-                          <td className="py-4 px-3.5">
-                            {isEditing ? (
-                              <div className="flex items-center gap-1 font-mono font-bold">
-                                <span>฿</span>
-                                <input
-                                  type="number"
-                                  value={editProductPrice}
-                                  onChange={(e) => setEditProductPrice(e.target.value)}
-                                  className="w-20 px-1.5 py-1 border border-coffee-accent/30 rounded bg-white text-xs"
-                                />
-                              </div>
-                            ) : (
-                              <span className="font-mono font-black text-sm text-coffee-medium">฿ {product.price}</span>
-                            )}
-                          </td>
-
-                          <td className="py-4 px-3.5 text-right">
-                            {isEditing ? (
-                              <div className="flex gap-1.5 justify-end">
-                                <button
-                                  type="button"
-                                  onClick={() => handleUpdateProductSubmit(product.id)}
-                                  disabled={isUpdatingProduct}
-                                  className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded text-[10px] font-bold flex items-center gap-1 select-none cursor-pointer"
-                                >
-                                  <Save className="w-3 h-3" />
-                                  ยืนยัน
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => setEditingProductId(null)}
-                                  className="px-2 py-1 bg-white border border-gray-300 text-gray-700 rounded text-[10px] font-bold select-none cursor-pointer"
-                                >
-                                  ยกเลิก
-                                </button>
-                              </div>
-                            ) : (
-                              <div className="flex gap-1 justify-end">
-                                <button
-                                  type="button"
-                                  onClick={() => startEditingProduct(product)}
-                                  id={`btn-edit-product-${product.id}`}
-                                  className="p-1.5 px-3 bg-coffee-warm/50 hover:bg-coffee-warm text-coffee-medium rounded-lg text-[10.5px] font-extrabold flex items-center gap-1 transition-colors select-none cursor-pointer"
-                                >
-                                  <Edit className="w-3 h-3 text-coffee-light" />
-                                  แก้ไข/แก้นาม
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => handleDeleteProduct(product.id, product.name)}
-                                  id={`btn-delete-product-${product.id}`}
-                                  className="p-1.5 px-3 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-lg text-[10.5px] font-extrabold flex items-center gap-1 transition-colors select-none cursor-pointer"
-                                  title="ลด/ลบเมนูนี้ออกไป"
-                                >
-                                  <Trash2 className="w-3 h-3" />
-                                  ลบ
-                                </button>
-                              </div>
-                            )}
-                          </td>
+              {/* Right Panel: Current Products List */}
+              <div className="lg:col-span-2 bg-white rounded-3xl p-6 border border-coffee-accent/40 shadow-xs">
+                <h3 className="serif text-xl font-bold text-coffee-dark mb-4 pb-2 border-b border-coffee-accent/20">
+                  รายการอาหารและราคาปัจจุบันในระบบ ({productsList.length} เมนู)
+                </h3>
+                
+                {productsList.length === 0 ? (
+                  <div className="py-12 text-center text-gray-400">
+                    <p>กำลังเตรียมประมวลผลฐานข้อมูลเมนู...</p>
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs border-collapse">
+                      <thead>
+                        <tr className="bg-coffee-warm/30 border-b border-coffee-accent/20 text-coffee-dark font-extrabold font-heading">
+                          <th className="py-3.5 px-3.5">ชื่อรายการเมนู</th>
+                          <th className="py-3.5 px-3.5">หมวดหมู่</th>
+                          <th className="py-3.5 px-3.5">ราคาปัจจุบัน</th>
+                          <th className="py-3.5 px-3.5 text-right">ควบคุมจัดการแอดมิน</th>
                         </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+                      </thead>
+                      <tbody className="divide-y divide-coffee-warm/40">
+                        {productsList.map((product) => {
+                          const isEditing = editingProductId === product.id;
+                          return (
+                            <tr key={product.id} className="hover:bg-coffee-warm/10 transition-colors" id={`product-row-${product.id}`}>
+                              <td className="py-4 px-3.5">
+                                {isEditing ? (
+                                  <input
+                                    type="text"
+                                    value={editProductName}
+                                    onChange={(e) => setEditProductName(e.target.value)}
+                                    className="px-2 py-1.5 border border-coffee-accent/30 rounded bg-white font-semibold text-xs text-coffee-dark w-full max-w-xs"
+                                  />
+                                ) : (
+                                  <span className="font-bold text-coffee-dark text-sm">{product.name}</span>
+                                )}
+                              </td>
+
+                              <td className="py-4 px-3.5">
+                                {isEditing ? (
+                                  <select
+                                    value={editProductCategory}
+                                    onChange={(e) => setEditProductCategory(e.target.value as CategoryType)}
+                                    className="px-2 py-1.5 border border-coffee-accent/30 rounded bg-white text-xs font-semibold"
+                                  >
+                                    {categoriesList.map(cat => (
+                                      <option key={cat.id} value={cat.id}>{cat.name}</option>
+                                    ))}
+                                  </select>
+                                ) : (
+                                  <span className="px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-bold text-[10px] uppercase border border-amber-200">
+                                    {categoriesList.find(c => c.id === product.category)?.name || product.category}
+                                  </span>
+                                )}
+                              </td>
+
+                              <td className="py-4 px-3.5">
+                                {isEditing ? (
+                                  <div className="flex items-center gap-1 font-mono font-bold">
+                                    <span>฿</span>
+                                    <input
+                                      type="number"
+                                      value={editProductPrice}
+                                      onChange={(e) => setEditProductPrice(e.target.value)}
+                                      className="w-20 px-1.5 py-1 border border-coffee-accent/30 rounded bg-white text-xs"
+                                    />
+                                  </div>
+                                ) : (
+                                  <span className="font-mono font-black text-sm text-coffee-medium">฿ {product.price}</span>
+                                )}
+                              </td>
+
+                              <td className="py-4 px-3.5 text-right">
+                                {isEditing ? (
+                                  <div className="flex gap-1.5 justify-end">
+                                    <button
+                                      type="button"
+                                      onClick={() => handleUpdateProductSubmit(product.id)}
+                                      disabled={isUpdatingProduct}
+                                      className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded text-[10px] font-bold flex items-center gap-1 select-none cursor-pointer"
+                                    >
+                                      <Save className="w-3 h-3" />
+                                      ยืนยัน
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => setEditingProductId(null)}
+                                      className="px-2 py-1 bg-white border border-gray-300 text-gray-700 rounded text-[10px] font-bold select-none cursor-pointer"
+                                    >
+                                      ยกเลิก
+                                    </button>
+                                  </div>
+                                ) : (
+                                  <div className="flex gap-1 justify-end">
+                                    <button
+                                      type="button"
+                                      onClick={() => startEditingProduct(product)}
+                                      id={`btn-edit-product-${product.id}`}
+                                      className="p-1.5 px-3 bg-coffee-warm/50 hover:bg-coffee-warm text-coffee-medium rounded-lg text-[10.5px] font-extrabold flex items-center gap-1 transition-colors select-none cursor-pointer"
+                                    >
+                                      <Edit className="w-3 h-3 text-coffee-light" />
+                                      แก้ไข/แก้นาม
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleDeleteProduct(product.id, product.name)}
+                                      id={`btn-delete-product-${product.id}`}
+                                      className="p-1.5 px-3 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-lg text-[10.5px] font-extrabold flex items-center gap-1 transition-colors select-none cursor-pointer"
+                                      title="ลด/ลบเมนูนี้ออกไป"
+                                    >
+                                      <Trash2 className="w-3 h-3" />
+                                      ลบ
+                                    </button>
+                                  </div>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
               </div>
-            )}
-          </div>
+            </div>
+          ) : (
+            /* activeSubTab === 'categories' */
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6" id="admin-category-manager">
+              {/* Left Panel: Add New Category Form */}
+              <div className="bg-white rounded-3xl p-6 border border-coffee-accent/40 shadow-xs h-fit">
+                <h3 className="serif text-xl font-bold text-coffee-dark flex items-center gap-2 mb-4 pb-2 border-b border-coffee-accent/20">
+                  <Plus className="w-5 h-5 text-coffee-medium animate-pulse" />
+                  เพิ่มหมวดหมู่ใหม่
+                </h3>
+                
+                <form onSubmit={handleAddCategorySubmit} className="space-y-4">
+                  <div>
+                    <label className="block text-xs font-bold text-coffee-medium mb-1.5">รหัสหมวดหมู่ (ID - อังกฤษ/ตัวเลข):</label>
+                    <input
+                      type="text"
+                      placeholder="เช่น coffee_organic, juice_iced (เว้นว่างเพื่อสุ่มไอดี)"
+                      value={newCategoryId}
+                      onChange={(e) => setNewCategoryId(e.target.value)}
+                      className="w-full text-xs px-3 py-2.5 border border-coffee-accent/30 rounded-xl bg-coffee-warm/10 focus:outline-none focus:ring-1 focus:ring-coffee-light font-mono"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-coffee-medium mb-1.5">ชื่อแสดงหมวดหมู่ (พร้อมอิโมจิ):</label>
+                    <input
+                      type="text"
+                      placeholder="เช่น 🥤 ชาไข่มุก, 🥐 ครัวซองต์..."
+                      value={newCategoryName}
+                      onChange={(e) => setNewCategoryName(e.target.value)}
+                      className="w-full text-xs px-3 py-2.5 border border-coffee-accent/30 rounded-xl bg-coffee-warm/10 focus:outline-none focus:ring-1 focus:ring-coffee-light font-medium"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-coffee-medium mb-1.5">กลุ่มแท็บเมนูสั่งงาน (Tab Partition):</label>
+                    <select
+                      value={newCategoryParentGroup}
+                      onChange={(e) => setNewCategoryParentGroup(e.target.value as any)}
+                      className="w-full text-xs px-3 py-2.5 border border-coffee-accent/30 rounded-xl bg-coffee-warm/10 focus:outline-none focus:ring-1 focus:ring-coffee-light font-semibold"
+                    >
+                      <option value="coffee">☕ หมวดหมู่กาแฟ (COFFEE)</option>
+                      <option value="milk">🥛 หมวดหมู่นมและชา (MILK)</option>
+                      <option value="cake">🍰 หมวดหมู่ขนมเค้ก (CAKE)</option>
+                      <option value="other">📦 อื่นๆ (OTHER)</option>
+                    </select>
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={isAddingCategory}
+                    className="w-full py-2.5 bg-coffee-dark hover:bg-coffee-medium text-white transition-all font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  >
+                    <Plus className="w-4 h-4" />
+                    {isAddingCategory ? 'กำลังบันทึก...' : 'บันทึกเข้าสู่ฐานระบบหมวดหมู่'}
+                  </button>
+                </form>
+              </div>
+
+              {/* Right Panel: Categories List */}
+              <div className="lg:col-span-2 bg-white rounded-3xl p-6 border border-coffee-accent/40 shadow-xs">
+                <h3 className="serif text-xl font-bold text-coffee-dark mb-4 pb-2 border-b border-coffee-accent/20">
+                  รายการหมวดหมู่และกลุ่มบริการ ({categoriesList.length} หมวดหมู่)
+                </h3>
+                
+                {categoriesList.length === 0 ? (
+                  <div className="py-12 text-center text-gray-400">
+                    <p>กำลังดึงข้อมูลฐานระบบหมวดหมู่...</p>
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs border-collapse">
+                      <thead>
+                        <tr className="bg-coffee-warm/30 border-b border-coffee-accent/20 text-coffee-dark font-extrabold font-heading">
+                          <th className="py-3.5 px-3.5">รหัส ID (หมวดหมู่)</th>
+                          <th className="py-3.5 px-3.5">ชื่อที่ต้องการแสดงผล</th>
+                          <th className="py-3.5 px-3.5">กลุ่มแบ่งแยกพาร์ทิชัน</th>
+                          <th className="py-3.5 px-3.5 text-right">ควบคุมหลัก</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-coffee-warm/40">
+                        {categoriesList.map((category) => {
+                          const isEditing = editingCategoryId === category.id;
+                          return (
+                            <tr key={category.id} className="hover:bg-coffee-warm/10 transition-colors" id={`category-row-${category.id}`}>
+                              <td className="py-4 px-3.5 font-mono text-gray-500 font-semibold">
+                                {category.id}
+                              </td>
+
+                              <td className="py-4 px-3.5">
+                                {isEditing ? (
+                                  <input
+                                    type="text"
+                                    value={editCategoryName}
+                                    onChange={(e) => setEditCategoryName(e.target.value)}
+                                    className="px-2 py-1.5 border border-coffee-accent/30 rounded bg-white font-semibold text-xs text-coffee-dark w-full max-w-xs"
+                                  />
+                                ) : (
+                                  <span className="font-bold text-coffee-dark text-sm">{category.name}</span>
+                                )}
+                              </td>
+
+                              <td className="py-4 px-3.5">
+                                {isEditing ? (
+                                  <select
+                                    value={editCategoryParentGroup}
+                                    onChange={(e) => setEditCategoryParentGroup(e.target.value as any)}
+                                    className="px-2 py-1.5 border border-coffee-accent/30 rounded bg-white text-xs font-semibold"
+                                  >
+                                    <option value="coffee">☕ COFFEE</option>
+                                    <option value="milk">🥛 MILK</option>
+                                    <option value="cake">🍰 CAKE</option>
+                                    <option value="other">📦 OTHER</option>
+                                  </select>
+                                ) : (
+                                  <span className="px-2 py-0.5 rounded font-bold text-[10px] uppercase bg-coffee-warm text-coffee-dark border border-coffee-accent/40">
+                                    {category.parentGroup === 'coffee' ? '☕ COFFEE' : category.parentGroup === 'milk' ? '🥛 MILK' : category.parentGroup === 'cake' ? '🍰 CAKE' : '📦 OTHER'}
+                                  </span>
+                                )}
+                              </td>
+
+                              <td className="py-4 px-3.5 text-right">
+                                {isEditing ? (
+                                  <div className="flex gap-1.5 justify-end">
+                                    <button
+                                      type="button"
+                                      onClick={() => handleUpdateCategorySubmit(category.id)}
+                                      disabled={isUpdatingCategory}
+                                      className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded text-[10px] font-bold flex items-center gap-1 select-none cursor-pointer"
+                                    >
+                                      <Save className="w-3 h-3" />
+                                      ยืนยัน
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => setEditingCategoryId(null)}
+                                      className="px-2 py-1 bg-white border border-gray-300 text-gray-700 rounded text-[10px] font-bold select-none cursor-pointer"
+                                    >
+                                      ยกเลิก
+                                    </button>
+                                  </div>
+                                ) : (
+                                  <div className="flex gap-1 justify-end">
+                                    <button
+                                      type="button"
+                                      onClick={() => startEditingCategory(category)}
+                                      id={`btn-edit-category-${category.id}`}
+                                      className="p-1.5 px-3 bg-coffee-warm/50 hover:bg-coffee-warm text-coffee-medium rounded-lg text-[10.5px] font-extrabold flex items-center gap-1 transition-colors select-none cursor-pointer"
+                                    >
+                                      <Edit className="w-3 h-3 text-coffee-light" />
+                                      แก้ไข
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleDeleteCategory(category.id, category.name)}
+                                      id={`btn-delete-category-${category.id}`}
+                                      className="p-1.5 px-3 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-lg text-[10.5px] font-extrabold flex items-center gap-1 transition-colors select-none cursor-pointer"
+                                      title="ลบหมวดหมู่นี้ออก"
+                                    >
+                                      <Trash2 className="w-3 h-3" />
+                                      ลบ
+                                    </button>
+                                  </div>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
         </div>
       )}
 
